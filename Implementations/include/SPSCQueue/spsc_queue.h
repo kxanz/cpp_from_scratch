@@ -62,6 +62,7 @@ namespace kxanz
         {
             while (true)
             {
+                wait_for_flag();
                 std::unique_lock lk(mutex_);
                 if (queue_.empty())
                 {
@@ -77,13 +78,26 @@ namespace kxanz
                     break;
             }
         }
+        void wait_for_flag()
+        {
+            std::unique_lock lk(mutex_);
+            size_t spinsTries { kSpinsTries };
+            while (queue_.empty() && spinsTries && !shutdown_.load(std::memory_order_relaxed))
+            {
+                lk.unlock();
+                std::this_thread::yield();
+                lk.lock();
+                spinsTries--;
+            }
+        }
 
         Callback on_consume_;
-        mutable std::mutex mutex_{  };
+        std::mutex mutex_{  };
         std::queue<DataWrapper<T>> queue_{  };
         std::atomic<bool> shutdown_{ false };
         std::condition_variable cv_{  };
         std::thread consumer_{  };
+        static constexpr size_t kSpinsTries{ 100 };
 
     };
 }
