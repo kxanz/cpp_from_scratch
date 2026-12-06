@@ -1,7 +1,10 @@
 #pragma once
 
+#include <condition_variable>
+#include <queue>
 #include <atomic>
 #include <thread>
+#include <mutex>
 
 namespace kxanz
 {
@@ -16,22 +19,72 @@ namespace kxanz
     class SPSC
     {
     public:
-        SPSC(Callback callback)
+        //Constructor
+        explicit SPSC(Callback callback) 
+            : on_consume_( callback )
+            , consumer_([this] { Consume(); })
+        {  }
+        //Destructor
+        ~SPSC()
         {
-            // Implement
+            {
+                std::scoped_lock lock(mutex_);
+                shutdown_ = true;
+            }
+            cv_.notify_one();
+            if (consumer_.joinable())
+                consumer_.join();
         }
+        //Copy Constructor
+        SPSC(const SPSC& other) = delete;
+        //Copy Assignment 
+        SPSC& operator=(const SPSC& other) = delete;
+        //Move Constructor
+        SPSC(SPSC&& other) = delete;
+        //Move Assignment
+        SPSC& operator=(SPSC&& other) = delete;
 
+        /**
+         * @brief push() may throw an Exception, std::queue<T> guarantees it will be safe 
+         *        Implementation->Two-phase lock
+         */
         void PushWork(const DataWrapper<T>& wrapper)
         {
-            // Implement
+            {
+                std::scoped_lock lock(mutex_);
+                queue_.push(wrapper);
+            }
+            cv_.notify_one();
         }
 
     private:
-
         void Consume()
         {
-            // Implement
+            while (true)
+            {
+                std::unique_lock lk(mutex_);
+                if (queue_.empty())
+                {
+                    cv_.wait(lk, [this] { return (!queue_.empty() || shutdown_); });
+                }
+                if ((shutdown_.load(std::memory_order_relaxed)) && queue_.empty()) 
+                    break;
+                auto value = std::move(queue_.front());
+                queue_.pop();
+                lk.unlock();
+                on_consume_(value.data);
+                if (value.is_last_chunk) 
+                    break;
+            }
         }
+
+        Callback on_consume_;
+        mutable std::mutex mutex_{  };
+        std::queue<DataWrapper<T>> queue_{  };
+        std::atomic<bool> shutdown_{ false };
+        std::condition_variable cv_{  };
+        std::thread consumer_{  };
+
     };
 }
 
