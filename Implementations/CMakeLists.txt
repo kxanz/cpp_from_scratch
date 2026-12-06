@@ -11,12 +11,15 @@ add_library(mystl INTERFACE)
 target_include_directories(mystl INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+set(SANITIZER "address" CACHE STRING "Debug sanitizer: address (ASan+UBSan) or thread (TSan+UBSan)")
+set_property(CACHE SANITIZER PROPERTY STRINGS address thread)
+
 target_compile_options(mystl INTERFACE
     -Wall -Wextra -Wconversion
-    $<$<CONFIG:Debug>:-g -fsanitize=address,undefined>)
+    $<$<CONFIG:Debug>:-g -fsanitize=${SANITIZER},undefined>)
 
 target_link_options(mystl INTERFACE
-    $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
+    $<$<CONFIG:Debug>:-fsanitize=${SANITIZER},undefined>)
 
 include(FetchContent)
 FetchContent_Declare(
