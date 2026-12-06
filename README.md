@@ -20,7 +20,7 @@ Each folder contains its own README with design notes, complexity analysis, and 
 
 | Implementation |
 |---|
-| [SPSC Queue](./Implementations/include/SPSCQueue) (in progress) |
+| [SPSC Queue](./Implementations/include/SPSCQueue) |
 
 ## Problems
  
