@@ -107,6 +107,39 @@ TEST(SPSCTest, UnboundedTest)
     EXPECT_EQ(sum, static_cast<long long>(count) * (count + 1) / 2);
 }
 
+TEST(SPSCTest, BurstTest)
+{
+    constexpr int bursts = 50;
+    constexpr int burst_size = 1000;
+    constexpr int total = bursts * burst_size;
+    std::vector<int> received;
+    received.reserve(total);
+    auto callback = [&received](int value) { received.push_back(value); };
+
+    {
+        kxanz::SPSC<int, decltype(callback)> q(callback);
+        std::thread producer([&q]
+        {
+            int next = 0;
+            for (int burst = 0; burst < bursts; ++burst)
+            {
+                for (int i = 0; i < burst_size; ++i, ++next)
+                    q.PushWork({next, next == total - 1});
+
+                if (burst % 2 == 0)
+                    std::this_thread::yield();
+                else
+                    std::this_thread::sleep_for(std::chrono::milliseconds{ 2 });
+            }
+        });
+        producer.join();
+    }
+
+    std::vector<int> expected(total);
+    std::iota(expected.begin(), expected.end(), 0);
+    EXPECT_EQ(received, expected);
+}
+
 TEST(SPSCTest, CleanupTest)
 {
     {

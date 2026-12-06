@@ -56,11 +56,12 @@ cmake --build build --target spsc_queue_test && ./build/tests/spsc_queue_/spsc_q
 cmake --build build-tsan --target spsc_queue_test && ./build-tsan/tests/spsc_queue_/spsc_queue_test
 ```
 
-ThreadSanitizer and AddressSanitizer can't be combined in one binary, so there are two build directories. Run a single test with `--gtest_filter=SPSCTest.OrderTest`, or repeat the suite with `--gtest_repeat=50` to shake out timing bugs. The 7 GoogleTest tests cover:
+ThreadSanitizer and AddressSanitizer can't be combined in one binary, so there are two build directories. Run a single test with `--gtest_filter=SPSCTest.OrderTest`, or repeat the suite with `--gtest_repeat=50` to shake out timing bugs. The 8 GoogleTest tests cover:
 - the callback receiving each item's data, once per item;
 - 1,000 items arriving in push order;
 - the last chunk being delivered, and nothing after it;
 - 100,000 items with no losses (unbounded growth);
+- 50,000 items pushed in bursts from a separate producer thread, with short gaps (the consumer is still spinning) alternating with long gaps (it has gone to sleep on the condition variable), all arriving in order;
 - destruction with no items, with items still queued (drain), and with an idle, sleeping consumer (no hang);
 - the queue being neither copyable nor movable.
 
